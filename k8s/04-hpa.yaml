@@ -1,0 +1,19 @@
+# E bosqichi: gorizontal avtomasshtablash (metrics-server o'rnatilgan bo'lishi shart)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: orders
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: orders
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50    # requests.cpu (100m) ning 50 foizi

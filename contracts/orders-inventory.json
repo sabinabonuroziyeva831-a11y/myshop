@@ -1,0 +1,21 @@
+{
+  "consumer": "orders",
+  "provider": "inventory",
+  "description": "orders xizmati inventory'dan kutadigan API kelishuvi",
+  "interactions": [
+    {
+      "name": "mavjud mahsulot qoldig'i",
+      "request": {"method": "GET", "path": "/stock/olma"},
+      "response": {
+        "status": 200,
+        "body": {"item": "olma", "stock": 120},
+        "types": {"item": "string", "stock": "integer"}
+      }
+    },
+    {
+      "name": "omborda yo'q mahsulot",
+      "request": {"method": "GET", "path": "/stock/kofe"},
+      "response": {"status": 404}
+    }
+  ]
+}

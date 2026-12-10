@@ -1,0 +1,46 @@
+# E bosqichi: butun myshop tizimi bitta faylda
+services:
+  orders:
+    build:
+      context: ./orders
+      args:
+        APP_VERSION: "1.0.0"
+    image: myshop/orders:1.0
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      INVENTORY_URL: http://inventory:8080
+    depends_on:
+      db:
+        condition: service_healthy
+      inventory:
+        condition: service_started
+    restart: unless-stopped
+
+  inventory:
+    build: ./inventory
+    image: myshop/inventory:1.0
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  adminer:
+    image: adminer:4
+    ports:
+      - "8081:8080"
+    depends_on: [db]
+
+volumes:
+  orders-data:

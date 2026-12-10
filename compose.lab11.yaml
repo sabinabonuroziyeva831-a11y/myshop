@@ -1,0 +1,57 @@
+# 11-amaliy mashg'ulot: balanslagich orqasida 3 ta orders nusxasi
+#   docker compose -f compose.lab11.yaml up -d --build
+name: myshop11
+services:
+  lb:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      orders:
+        condition: service_started
+
+  orders:
+    build:
+      context: ./orders
+    image: myshop/orders:1.2
+    deploy:
+      replicas: 3
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      INVENTORY_URL: http://inventory:8080
+      INVENTORY_TIMEOUT: ${INVENTORY_TIMEOUT:-10}
+      INVENTORY_RETRIES: ${INVENTORY_RETRIES:-0}
+      CB_ENABLED: ${CB_ENABLED:-0}
+      CB_MAX_FAILURES: ${CB_MAX_FAILURES:-5}
+      CB_RESET_SECONDS: ${CB_RESET_SECONDS:-15}
+      FALLBACK: ${FALLBACK:-reject}
+    depends_on:
+      db:
+        condition: service_healthy
+      inventory:
+        condition: service_started
+
+  inventory:
+    build: ./inventory
+    image: myshop/inventory:1.2
+    ports:
+      - "8081:8080"          # chaos boshqaruvi uchun: POST localhost:8081/admin/chaos?...
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - orders11-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  orders11-data:

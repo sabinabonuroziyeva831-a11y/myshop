@@ -1,0 +1,38 @@
+# 12-mashg'ulot: SLI yozuv qoidalari va ogohlantirishlar
+groups:
+  - name: myshop-sli
+    rules:
+      # SLI: POST /orders so'rovlaridan 300 ms dan tez va 5xx bo'lmaganlari ulushi
+      - record: sli:orders_good_ratio:rate1m
+        expr: |
+          sum(rate(http_request_duration_seconds_bucket{job="orders",route="/orders",method="POST",status!~"5..",le="0.3"}[1m]))
+          /
+          sum(rate(http_request_duration_seconds_count{job="orders",route="/orders",method="POST"}[1m]))
+
+  - name: myshop-alerts
+    rules:
+      - alert: OrdersHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="orders",status=~"5.."}[1m]))
+          / sum(rate(http_requests_total{job="orders"}[1m])) > 0.05
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "orders: 5xx javoblar ulushi {{ $value | humanizePercentage }}"
+
+      - alert: OrdersSLOBurn
+        expr: sli:orders_good_ratio:rate1m < 0.99
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "orders: SLI {{ $value | humanizePercentage }} — SLO (99%) buzilmoqda"
+
+      - alert: CircuitBreakerOpen
+        expr: max(circuit_breaker_open{job="orders"}) == 1
+        for: 10s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "orders: ombor uchun Circuit Breaker ochiq"

@@ -1,0 +1,7 @@
+# C bosqichi, solishtirish uchun: bir bosqichli qurish
+FROM golang:1.22
+WORKDIR /src
+COPY go.mod main.go ./
+RUN CGO_ENABLED=0 go build -o /inventory .
+EXPOSE 8080
+ENTRYPOINT ["/inventory"]

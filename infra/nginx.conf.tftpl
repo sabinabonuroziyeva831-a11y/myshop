@@ -1,0 +1,12 @@
+events {}
+http {
+    upstream orders_backend {
+%{ for b in backends ~}
+        server ${b}:8000;
+%{ endfor ~}
+    }
+    server {
+        listen 80;
+        location / { proxy_pass http://orders_backend; }
+    }
+}

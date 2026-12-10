@@ -1,0 +1,105 @@
+# 14-mashg'ulot: myshop uchun CI/CD quvuri
+# Har bir push va pull request'da: testlar -> sirlar skaneri -> kontrakt -> qurish -> zaifliklar skaneri.
+# main tarmog'iga push'da image'lar GitHub Container Registry'ga (ghcr.io) yuklanadi.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:                       # bir tarmoqdagi eski ishga tushirish yangisi kelganda bekor qilinadi
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit, komponent va xavfsizlik testlari
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: orders/requirements.txt
+      - run: pip install -r orders/requirements.txt pytest httpx
+      - run: python -m pytest -q tests
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Go — statik tekshiruv va qurish
+        working-directory: inventory
+        run: go vet ./... && go build ./...
+
+  secrets-scan:
+    name: Sirlar skaneri (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0           # butun Git tarixi skanerlanadi
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --redact --verbose
+
+  contract:
+    name: Kontrakt testi (inventory ta'minotchi)
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: inventory'ni ishga tushirish
+        working-directory: inventory
+        run: |
+          go build -o /tmp/inventory .
+          PORT=8081 /tmp/inventory &
+          sleep 2
+      - run: python3 tools/verify_contract.py contracts/orders-inventory.json http://localhost:8081
+
+  build:
+    name: Qurish, skanerlash va yuklash (${{ matrix.service }})
+    needs: [test, secrets-scan, contract]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [orders, inventory, auth]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image nomi (ghcr.io kichik harflarni talab qiladi)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/myshop-${{ matrix.service }}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Qurish (hali yuklamasdan)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+      - name: Zaifliklar skaneri — CRITICAL bo'lsa, quvur to'xtaydi
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Reestrga kirish
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Yuklash (faqat main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker push "$IMAGE:${{ github.sha }}"

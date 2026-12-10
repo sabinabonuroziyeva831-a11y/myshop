@@ -1,0 +1,25 @@
+# Mustaqil ta'lim: Ingress (ingress-nginx kontrolleri o'rnatilgan bo'lishi shart)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: myshop
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: myshop.local
+      http:
+        paths:
+          - path: /orders
+            pathType: Prefix
+            backend:
+              service:
+                name: orders
+                port:
+                  number: 80
+          - path: /stock
+            pathType: Prefix
+            backend:
+              service:
+                name: inventory
+                port:
+                  number: 8080

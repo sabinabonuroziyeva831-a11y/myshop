@@ -1,0 +1,16 @@
+# F bosqichi: ushbu Compose faylida kamida 5 ta xato bor. Toping va tuzating!
+services:
+  orders:
+    build: ../orders
+    ports:
+      - "8000"
+    environment:
+      DATABASE_URL: postgresql://app:Parol123@localhost:5432/orders
+      INVENTORY_URL: http://inventory:8080
+    depends_on: [db]
+  db:
+    image: postgres
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: Parol123
+      POSTGRES_DB: orders

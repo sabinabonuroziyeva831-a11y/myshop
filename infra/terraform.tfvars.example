@@ -1,0 +1,5 @@
+# Nusxa oling: cp terraform.tfvars.example terraform.tfvars
+env             = "dev"
+orders_replicas = 2
+http_port       = 8090
+# db_password bu yerga YOZILMAYDI: export TF_VAR_db_password=...

@@ -1,0 +1,78 @@
+# 13-amaliy mashg'ulot: xavfsizlik stendi
+#   1) sirlarni yarating:  python3 tools/make_secrets.py
+#   2) docker compose -f compose.lab13.yaml up -d --build
+name: myshop13
+services:
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.lab13.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [orders, auth]
+
+  auth:
+    build: ./auth
+    image: myshop/auth:1.0
+    environment:
+      PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
+    secrets: [jwt_private_key]
+
+  orders:
+    build: ./orders
+    image: myshop/orders:1.4
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url      # parol muhit o'zgaruvchisida emas, faylda
+      INVENTORY_URL: http://inventory:8080
+      INVENTORY_TIMEOUT: "1"
+      CB_ENABLED: "1"
+      AUTH_MODE: jwt                                     # B bosqichida: headers <-> jwt
+      AUTH_JWKS_URL: http://auth:8000/.well-known/jwks.json
+      VULN_BOLA: "0"                                     # E bosqichida: 1 -> zaif versiya
+    secrets: [database_url]
+    # D bosqichi: konteynerni qattiqlashtirish (hardening)
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db:
+        condition: service_healthy
+      inventory:
+        condition: service_started
+
+  inventory:
+    build: ./inventory
+    image: myshop/inventory:1.3
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: orders
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - orders13-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d orders"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # «Ichki tarmoqdagi hujumchi»: Gateway'ni chetlab o'tib, orders'ga bevosita murojaat qiladi
+  attacker:
+    image: curlimages/curl:8.10.1
+    command: ["sleep", "infinity"]
+    profiles: [attack]
+
+secrets:
+  jwt_private_key:
+    file: ./secrets/jwt_private.pem
+  db_password:
+    file: ./secrets/db_password.txt
+  database_url:
+    file: ./secrets/database_url.txt
+
+volumes:
+  orders13-data:
