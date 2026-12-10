@@ -1,7 +1,7 @@
 # C bosqichi: ko'p bosqichli qurish (multi-stage build)
 
 # --- 1-bosqich: kompilyatsiya (to'liq Go vositalari, ~800 MB) ---
-FROM golang:1.22 AS build
+FROM golang:1.25 AS build
 WORKDIR /src
 COPY go.mod ./
 COPY main.go ./
