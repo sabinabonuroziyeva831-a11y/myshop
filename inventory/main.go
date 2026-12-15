@@ -93,7 +93,7 @@ func main() {
 			writeJSON(w, 404, map[string]string{"error": "topilmadi", "item": item})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"item": item, "stock": n, "host": host})
+		writeJSON(w, 200, map[string]any{"item": item, "quantity": n, "host": host})
 	})
 	// POST /admin/chaos?delay_ms=3000&fail_rate=0.3   — nosozlik kiritish
 	// POST /admin/chaos                               — normal holatga qaytarish
