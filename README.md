@@ -80,3 +80,5 @@ cd infra && export TF_VAR_db_password=... && terraform init && terraform apply
 docker compose -f compose.lab14.yaml up -d --build                           # blue (1.0.0) + green (2.0.0)
 python3 tools/loadtest.py http://localhost:8080/orders -n 500 -c 4 --post '{"item":"olma","qty":1}' --by-header X-App-Version
 ```
+
+CI/CD quvuri sinovdan o'tdi.
